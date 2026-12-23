@@ -180,6 +180,7 @@ public class SGSimpleSettings {
         case videoControlsInFooter
         case combinedMediaViewer
         case hideAccountInNotifications
+        case hiddenSettingsSections
     }
     
     public enum DownloadSpeedBoostValues: String, CaseIterable {
@@ -256,6 +257,7 @@ public class SGSimpleSettings {
     }
     
     public static let defaultValues: [String: Any] = [
+        Keys.hiddenSettingsSections.rawValue: [String](),
         Keys.hidePhoneInSettings.rawValue: true,
         Keys.showTabNames.rawValue: true,
         Keys.startTelescopeWithRearCam.rawValue: false,
@@ -605,6 +607,9 @@ public class SGSimpleSettings {
 
     @UserDefault(key: Keys.wideTabBar.rawValue)
     public var wideTabBar: Bool
+    
+    @UserDefault(key: Keys.hiddenSettingsSections.rawValue)
+public var hiddenSettingsSections: [String]
     
     @UserDefault(key: Keys.tabBarSearchEnabled.rawValue)
     public var tabBarSearchEnabled: Bool
