@@ -1,0 +1,56 @@
+
+workflows:
+  ayugram-custom:
+    name: AyuGram Custom IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+
+    environment:
+      groups:
+        - ayugram_secrets
+      xcode: 27.1
+
+    cache:
+      cache_paths:
+        - $HOME/telegram-bazel-cache
+
+    scripts:
+      - name: Check Xcode
+        script: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Initialize submodules
+        script: |
+          set -euo pipefail
+          git submodule update --init --recursive
+          git submodule status --recursive
+
+      - name: Install build tools
+        script: |
+          set -euo pipefail
+          brew install python@3.12 ccache
+          export PATH="/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/bin:$PATH"
+          python3.12 --version
+          ccache --version
+
+      - name: Run CI checks
+        script: |
+          set -euo pipefail
+          export PATH="/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/bin:$PATH"
+          python3.12 -m unittest discover -s ci/tests -p 'test_*.py' -v
+          python3.12 ci/ayugram_regressions.py
+
+      - name: Build AyuGram
+        script: |
+          set -euo pipefail
+          export PATH="/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/bin:$PATH"
+          export AYUGRAM_VARIANT="custom"
+          export AYUGRAM_CONFIGURATION="release_arm64"
+          export AYUGRAM_BAZEL_CACHE="$HOME/telegram-bazel-cache"
+          python3.12 -u ci/ayugram_ci.py --source . --ci ci --output artifacts
+
+    artifacts:
+      - artifacts/AyuGram-custom-unsigned.ipa
+      - artifacts/build-manifest.json
