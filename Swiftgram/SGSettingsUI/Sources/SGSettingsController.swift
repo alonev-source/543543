@@ -25,6 +25,19 @@ import PeerNameColorScreen
 import UndoUI
 
 
+private func updateHiddenSection(_ sectionID: String, hidden: Bool) {
+    var sections = SGSimpleSettings.shared.hiddenSettingsSections
+
+    if hidden {
+        if !sections.contains(sectionID) {
+            sections.append(sectionID)
+        }
+    } else {
+        sections.removeAll { $0 == sectionID }
+    }
+
+    SGSimpleSettings.shared.hiddenSettingsSections = sections
+}
 private enum SGControllerSection: Int32, SGItemListSection {
     case search
     case trending
@@ -43,6 +56,7 @@ private enum SGControllerSection: Int32, SGItemListSection {
     case contextMenu
     case accountColors
     case other
+    case sectionVisibility
 }
 
 private enum SGBoolSetting: String {
@@ -109,6 +123,23 @@ private enum SGBoolSetting: String {
     case nyStyleSnow
     case nyStyleLightning
     case tabBarSearchEnabled
+    case hideSectionSearch
+    case hideSectionTrending
+    case hideSectionContent
+    case hideSectionTabs
+    case hideSectionFolders
+    case hideSectionChatList
+    case hideSectionProfiles
+    case hideSectionStories
+    case hideSectionTranslation
+    case hideSectionVoiceMessages
+    case hideSectionCalls
+    case hideSectionPhoto
+    case hideSectionStickers
+    case hideSectionVideoNotes
+    case hideSectionContextMenu
+    case hideSectionAccountColors
+    case hideSectionOther
 }
 
 private enum SGOneFromManySetting: String {
@@ -329,8 +360,36 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.toggle(id: id.count, section: .other, settingName: .hidePhoneInSettings, value: SGSimpleSettings.shared.hidePhoneInSettings, text: i18n("Settings.HidePhoneInSettingsUI", lang), enabled: true))
     entries.append(.notice(id: id.count, section: .other, text: i18n("Settings.HidePhoneInSettingsUI.Notice", lang)))
     entries.append(.toggle(id: id.count, section: .other, settingName: .hideAccountInNotifications, value: SGSimpleSettings.shared.hideAccountInNotifications, text: i18n("Settings.HideAccountInNotifications", lang), enabled: true))
+    let hiddenSectionIds = SGSimpleSettings.shared.hiddenSettingsSections
+
+entries.append(.header(id: id.count, section: .sectionVisibility, text: "SECTION VISIBILITY", badge: nil))
+
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionSearch, value: !hiddenSectionIds.contains("0"), text: "Search", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionTrending, value: !hiddenSectionIds.contains("1"), text: "Trending", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionContent, value: !hiddenSectionIds.contains("2"), text: "Content", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionTabs, value: !hiddenSectionIds.contains("3"), text: "Tabs", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionFolders, value: !hiddenSectionIds.contains("4"), text: "Folders", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionChatList, value: !hiddenSectionIds.contains("5"), text: "Chat List", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionProfiles, value: !hiddenSectionIds.contains("6"), text: "Profiles", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionStories, value: !hiddenSectionIds.contains("7"), text: "Stories", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionTranslation, value: !hiddenSectionIds.contains("8"), text: "Translation", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionVoiceMessages, value: !hiddenSectionIds.contains("9"), text: "Voice Messages", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionCalls, value: !hiddenSectionIds.contains("10"), text: "Calls", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionPhoto, value: !hiddenSectionIds.contains("11"), text: "Photo", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionStickers, value: !hiddenSectionIds.contains("12"), text: "Stickers", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionVideoNotes, value: !hiddenSectionIds.contains("13"), text: "Video Notes", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionContextMenu, value: !hiddenSectionIds.contains("14"), text: "Context Menu", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionAccountColors, value: !hiddenSectionIds.contains("15"), text: "Account Colors", enabled: true))
+entries.append(.toggle(id: id.count, section: .sectionVisibility, settingName: .hideSectionOther, value: !hiddenSectionIds.contains("16"), text: "Other", enabled: true))
     
-    return filterSGItemListUIEntrires(entries: entries, by: state.searchQuery)
+   let hiddenSections = Set(SGSimpleSettings.shared.hiddenSettingsSections)
+
+let visibleEntries = entries.filter { entry in
+    entry.section == SGControllerSection.sectionVisibility.rawValue ||
+    !hiddenSections.contains(String(entry.section))
+}
+
+return filterSGItemListUIEntrires(entries: visibleEntries, by: state.searchQuery)
 }
 
 public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int? = nil*/) -> ViewController {
@@ -529,7 +588,43 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
         case .nyStyleLightning:
             SGSimpleSettings.shared.nyStyle = value ? SGSimpleSettings.NYStyle.lightning.rawValue : SGSimpleSettings.NYStyle.default.rawValue
             simplePromise.set(true) // Trigger update for 'enabled' field of other toggles
+                case .hideSectionSearch:
+            updateHiddenSection("0", hidden: !value)
+        case .hideSectionTrending:
+            updateHiddenSection("1", hidden: !value)
+        case .hideSectionContent:
+            updateHiddenSection("2", hidden: !value)
+        case .hideSectionTabs:
+            updateHiddenSection("3", hidden: !value)
+        case .hideSectionFolders:
+            updateHiddenSection("4", hidden: !value)
+        case .hideSectionChatList:
+            updateHiddenSection("5", hidden: !value)
+        case .hideSectionProfiles:
+            updateHiddenSection("6", hidden: !value)
+        case .hideSectionStories:
+            updateHiddenSection("7", hidden: !value)
+        case .hideSectionTranslation:
+            updateHiddenSection("8", hidden: !value)
+        case .hideSectionVoiceMessages:
+            updateHiddenSection("9", hidden: !value)
+        case .hideSectionCalls:
+            updateHiddenSection("10", hidden: !value)
+        case .hideSectionPhoto:
+            updateHiddenSection("11", hidden: !value)
+        case .hideSectionStickers:
+            updateHiddenSection("12", hidden: !value)
+        case .hideSectionVideoNotes:
+            updateHiddenSection("13", hidden: !value)
+        case .hideSectionContextMenu:
+            updateHiddenSection("14", hidden: !value)
+        case .hideSectionAccountColors:
+            updateHiddenSection("15", hidden: !value)
+                        case .hideSectionOther:
+            updateHiddenSection("16", hidden: !value)
         }
+
+        simplePromise.set(true)
     }, updateSliderValue: { setting, value in
         switch (setting) {
             case .accountColorsSaturation:
