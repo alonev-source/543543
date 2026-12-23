@@ -45,7 +45,7 @@ workflows:
           export PATH="/opt/homebrew/opt/python@3.12/bin:/opt/homebrew/bin:$PATH"
           python3.12 -m unittest discover -s ci/tests -p 'test_*.py' -v
           python3.12 ci/ayugram_regressions.py
-
+          
       - name: Build AyuGram
         script: |
           set -euo pipefail
@@ -53,6 +53,18 @@ workflows:
           export AYUGRAM_VARIANT="custom"
           export AYUGRAM_CONFIGURATION="release_arm64"
           export AYUGRAM_BAZEL_CACHE="$HOME/telegram-bazel-cache"
+
+          python3.12 - <<'PY'
+          from pathlib import Path
+          path = Path("build-system/Make/Make.py")
+          source = path.read_text()
+          old = "call_executable(['open', xcodeproj_path])"
+          if old not in source:
+              raise SystemExit("Could not find Xcode open command")
+          path.write_text(source.replace(old, "print('Skipping Xcode GUI launch in CI')"))
+          print("Xcode GUI launch disabled")
+          PY
+
           python3.12 -u ci/ayugram_ci.py --source . --ci ci --output artifacts
 
     artifacts:
