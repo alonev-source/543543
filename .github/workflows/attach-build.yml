@@ -1,0 +1,80 @@
+name: Attach build to release
+
+# Publishes a release from the IPAs a finished "AyuGram iOS" run already produced,
+# without rebuilding. Use it when the build succeeded but attaching the release failed
+# (for example the Actions token was read-only during that run).
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run ID of the finished AyuGram iOS build whose artifacts to publish'
+        required: true
+        type: string
+      label:
+        description: 'Label shown after the build number in the release title'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: standard
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.12'
+
+      - name: Validate build and prepare the release files
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::run_id must be a number"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ayu-release"
+          cd "$RUNNER_TEMP/ayu-release"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" > jobs.json
+          python "$GITHUB_WORKSPACE/ci/ayugram_attach.py" check > artifacts.txt
+          while IFS= read -r artifact; do
+            gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$artifact" --dir "incoming/$artifact"
+          done < artifacts.txt
+          python "$GITHUB_WORKSPACE/ci/ayugram_attach.py" prepare >> "$GITHUB_OUTPUT"
+
+      - name: Create the release and upload the IPAs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
+          BUILD: ${{ steps.prepare.outputs.build }}
+          SOURCE_COMMIT: ${{ steps.prepare.outputs.source_commit }}
+        run: |
+          set -euo pipefail
+          [[ -z "$LABEL" || "$LABEL" =~ ^[A-Za-z0-9._-]+$ ]] || LABEL=""
+          cd "$RUNNER_TEMP/ayu-release/prepared"
+          TAG="build-$BUILD"
+          if DRAFT="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')"; then
+            [[ "$DRAFT" == true ]] || { echo "::error::Refusing to replace assets of a published release"; exit 1; }
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_COMMIT" --draft \
+              --title "AyuGram build $BUILD${LABEL:+-$LABEL}" \
+              --notes "Unsigned IPAs; re-sign them with your installer. Published to users with the Publish update workflow."
+          fi
+          gh release upload "$TAG" ./*.ipa ./*.integrity.json --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Attached $TAG as a draft" | tee -a "$GITHUB_STEP_SUMMARY"
