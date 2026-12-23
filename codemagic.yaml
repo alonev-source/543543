@@ -21,17 +21,16 @@ workflows:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-          - name: Initialize submodules
+      - name: Initialize submodules
         script: |
           set -euo pipefail
-          git submodule update --init --recursive
+          git submodule sync --recursive
+          git submodule update --init --recursive --force
           echo "=== SUBMODULE STATUS ==="
           git submodule status --recursive
-          echo "=== RULES APPLE DIRECTORY ==="
-          ls -la build-system/bazel-rules/rules_apple
-          echo "=== IOS RULES FILE ==="
-          ls -la build-system/bazel-rules/rules_apple/apple/internal/ || true
-
+          test -f build-system/bazel-rules/rules_apple/apple/internal/ios_rules.bzl
+          echo "rules_apple successfully loaded"
+          
       - name: Install build tools
         script: |
           set -euo pipefail
